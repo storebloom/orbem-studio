@@ -2,9 +2,9 @@
 Contributors: orbemorder, scottstorebloom, scottmweaver
 Tags: game engine, rpg, video game, game-dev, narrative game
 Requires at least: 6.1
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.9.1
+Stable tag: 1.9.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -243,6 +243,10 @@ Documentation is available at https://orbem.studio/orbem-studio/docs/readme
 Tutorials are available on the Orbem Studio YouTube channel at https://youtube.com/@orbemstudio
 
 == Changelog ==
+
+= 1.9.2 =
+* Fix shadow sizings.
+* Make sure area triggers can't exist inside themselves.
 
 = 1.9.1 =
 * Add locks and keys: two new item interaction types. A Key is picked up into Items and can be equipped (one key in hand at a time); touching its Lock with the key equipped opens the lock and uses the key up. Pair them with the new "Counterpart" field on either one. An opened lock disappears, or shows its Interacted image when Disappear is set to no.

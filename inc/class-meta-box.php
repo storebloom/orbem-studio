@@ -134,6 +134,11 @@ class Meta_Box {
                     $raw_value = $_POST[$key] ?? null;
                     $raw_value = wp_unslash($raw_value);
 
+                    // An area's entry trigger can never appear inside the area itself (it would loop).
+                    if ('explore-area' === $post_type && 'explore-area' === $key && is_array($raw_value)) {
+                        unset($raw_value[get_post_field('post_name', $post_id)]);
+                    }
+
                     if (
                             is_array($raw_value)
                             && !in_array($type, ['radio', 'select'], true)
@@ -447,7 +452,7 @@ class Meta_Box {
                                 ],
                                 'explore-shadow' => [
                                         'number',
-                                        'How wide the shadow on the ground under this entrance\'s picture is, sized to the shape it is drawn: 70 fits it, higher is wider. Empty uses the Item shadow game option. 0 for no shadow.'
+                                        'How far below this entrance\'s picture its shadow on the ground sits, as a percent of the shadow\'s height: 0 is tucked fully behind it, 10 just shows, 100 is all below it. Empty uses the Item shadow game option.'
                                 ],
                                 'explore-entry-side' => [
                                         [
@@ -1002,7 +1007,7 @@ class Meta_Box {
                                 ],
                                 'explore-shadow' => [
                                         'number',
-                                        'How wide this weapon\'s shadow on the ground is while it lies on the map, sized to the shape it is drawn: 70 fits it, higher is wider. Empty uses the Item shadow game option. 0 for no shadow.'
+                                        'While this weapon lies on the map, how far below it its shadow on the ground sits, as a percent of the shadow\'s height: 0 is tucked fully behind it, 10 just shows, 100 is all below it. Empty uses the Item shadow game option.'
                                 ],
                                 'explore-rotation' => [
                                         'number',
@@ -1213,7 +1218,7 @@ class Meta_Box {
                                 ],
                                 'explore-shadow' => [
                                         'number',
-                                        'How wide this character\'s shadow on the ground is, sized to the shape it is drawn: 70 fits it, higher is wider. Empty uses the Character shadow game option. 0 for no shadow.'
+                                        'How far below this character its shadow on the ground sits, as a percent of the shadow\'s height: 0 is tucked fully behind them, 10 just shows, 100 is all below them. Empty uses the Character shadow game option.'
                                 ],
                                 'explore-character-images' => [
                                         $character_images,
@@ -1465,7 +1470,7 @@ class Meta_Box {
                                 ],
                                 'explore-shadow' => [
                                         'number',
-                                        'How wide this enemy\'s shadow on the ground is, sized to the shape it is drawn: 70 fits it, higher is wider. Empty uses the Enemy shadow game option. 0 for no shadow.'
+                                        'How far below this enemy its shadow on the ground sits, as a percent of the shadow\'s height: 0 is tucked fully behind it, 10 just shows, 100 is all below it. Empty uses the Enemy shadow game option.'
                                 ],
                                 'explore-enemy-type-required' => [
                                         [
@@ -2031,7 +2036,7 @@ class Meta_Box {
                                 ],
                                 'explore-shadow' => [
                                         'number',
-                                        'How wide this item\'s shadow on the ground is, sized to the shape it is drawn: 70 fits it, higher is wider. Empty uses the Item shadow game option. 0 for no shadow.'
+                                        'How far below this item its shadow on the ground sits, as a percent of the shadow\'s height: 0 is tucked fully behind it, 10 just shows, 100 is all below it. Empty uses the Item shadow game option.'
                                 ],
                         ],
 

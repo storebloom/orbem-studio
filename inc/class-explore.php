@@ -2147,6 +2147,7 @@ class Explore
                         foreach ($all_missions as $mission) {
                             $trigger_item       = get_post_meta($mission->ID, 'explore-trigger-item', true);
                             $trigger_focus      = get_post_meta($mission->ID, 'explore-trigger-focus', true);
+                            $needed_items       = is_array($trigger_item) ? array_keys(array_filter($trigger_item)) : [];
                             $trigger_item       = is_array($trigger_item) && false === empty($trigger_item) ? array_keys($trigger_item)[0] : $trigger_item;
                             $trigger_item       = is_array($trigger_item) ? '' : $trigger_item;
                             $trigger_focus      = is_array($trigger_focus) && false === empty($trigger_focus) ? array_keys($trigger_focus)[0] : $trigger_focus;
@@ -2155,7 +2156,15 @@ class Explore
 
                             $point = $explore_point->post_name;
 
-                            if (!empty($trigger_item) && str_contains($point, $trigger_item)) {
+                            // Several items: each one listed counts, and all of them are needed.
+                            if (1 < count($needed_items)) {
+                                if ('explore-point' === $explore_point->post_type && in_array($point, $needed_items, true)) {
+                                    if (true === empty($missions)) {
+                                        $html .= ' data-missionneeds="' . esc_attr(implode(',', $needed_items)) . '"';
+                                    }
+                                    $missions[] = $mission;
+                                }
+                            } elseif (!empty($trigger_item) && str_contains($point, $trigger_item)) {
                                 $missions[] = $mission;
                             }
 
@@ -3290,6 +3299,11 @@ class Explore
 
                     if ($explainer_the_end) {
                         $html .= ' data-the-end="yes"';
+
+                        // With no trigger to walk into, completing the mission shows it outright.
+                        if (false === $path_trigger_top && false === empty($materialize_after_mission)) {
+                            $html .= ' data-endsmission="' . esc_attr($materialize_after_mission) . '" data-slug="' . esc_attr($explainer->post_name) . '"';
+                        }
                     }
 
                     if (0 < $explainer_auto_close) {
@@ -3745,16 +3759,21 @@ class Explore
         return max(0, (int) apply_filters('orbem_level_health', (int) get_option('explore_level_health', 0)));
     }
 
-    /** The game's shadow sizes (percent of what is drawn) and the main character's own, for shadows.js. */
+    /** How far below each kind of thing its shadow sits (percent of the shadow's height; null for no shadow), and the main character's own, for shadows.js. */
     public static function shadows(): array
     {
         $main   = get_page_by_path((string) get_option('explore_main_character', ''), OBJECT, 'explore-character');
         $player = $main ? (string) get_post_meta($main->ID, 'explore-shadow', true) : '';
+        $option = static function (string $name): ?int {
+            $value = get_option($name);
+
+            return false === $value || '' === (string) $value ? null : absint($value);
+        };
 
         return (array) apply_filters('orbem_shadows', [
-            'character' => absint(get_option('explore_shadow_characters', 0)),
-            'item'      => absint(get_option('explore_shadow_items', 0)),
-            'enemy'     => absint(get_option('explore_shadow_enemies', 0)),
+            'character' => $option('explore_shadow_characters'),
+            'item'      => $option('explore_shadow_items'),
+            'enemy'     => $option('explore_shadow_enemies'),
             'player'    => '' === $player ? null : absint($player),
         ]);
     }

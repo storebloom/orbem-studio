@@ -107,9 +107,13 @@ function shapeOf(src, onReady) {
             });
             (waiting.get(src) || []).forEach(fn => fn(shapes.get(src)));
         } catch (e) {
-            shapes.set(src, null);
+            shapes.set(src, false);
         }
 
+        waiting.delete(src);
+    };
+    probe.onerror = () => {
+        shapes.set(src, false);
         waiting.delete(src);
     };
     probe.src = readable(src);
@@ -143,22 +147,24 @@ function drawnRect(box, size, position, shape) {
     return { x: box.x + offset(px, W - w), y: box.y + offset(py, H - h), w, h };
 }
 
-function ovalFor(shape, rect, pct) {
+function ovalFor(shape, rect, drop) {
+    const lower = (Number(drop) || 0) / 100;
+
     if (!shape) {
-        const width = rect.w * pct / 100;
+        const width = rect.w * 0.7;
         const height = Math.max(4, Math.min(width * 0.45, Math.max(width * ASPECT, 10)));
 
-        return { left: rect.x + (rect.w - width) / 2, top: rect.y + rect.h - height, width, height };
+        return { left: rect.x + (rect.w - width) / 2, top: rect.y + rect.h - height * (1 - lower), width, height };
     }
 
     const base = (shape.baseRight - shape.baseLeft) * rect.w;
     const drawn = (shape.right - shape.left) * rect.w;
-    const width = Math.max(drawn * 0.7, base * BASE_OVER, Math.min(base * 4, 48), 16) * pct / 70;
+    const width = Math.max(drawn * 0.7, base * BASE_OVER, Math.min(base * 4, 48), 16);
     const height = Math.max(4, Math.min(width * 0.45, Math.max(width * ASPECT, 10)));
 
     return {
         left: rect.x + (shape.baseLeft + shape.baseRight) / 2 * rect.w - width / 2,
-        top: rect.y + shape.feet * rect.h - height * 0.9,
+        top: rect.y + shape.feet * rect.h - height * (1 - lower),
         width,
         height,
     };
@@ -178,26 +184,36 @@ let layer = null;
 
 window.orbemShadowShape = { shapeOf, drawnRect, ovalFor };
 
-function percentOf(el, kind) {
-    const own = el.dataset.shadow;
+function given(value) {
+    return null === value || undefined === value || '' === value ? null : Math.max(0, Number(value) || 0);
+}
 
-    if (undefined !== own && '' !== own) {
-        return Number(own) || 0;
+function dropOf(el, kind) {
+    const own = given(el.dataset.shadow);
+
+    if (null !== own) {
+        return own;
     }
 
     if ('function' === typeof window.orbemShadowFor) {
-        const given = window.orbemShadowFor(el, kind);
+        const answer = window.orbemShadowFor(el, kind);
 
-        if (null !== given && undefined !== given) {
-            return Number(given) || 0;
+        if (false === answer) {
+            return null;
+        }
+
+        const world = given(answer);
+
+        if (null !== world) {
+            return world;
         }
     }
 
     if ('player' === kind) {
-        return null !== SETTINGS.player && undefined !== SETTINGS.player ? Number(SETTINGS.player) || 0 : Number(SETTINGS.character) || 0;
+        return null !== given(SETTINGS.player) ? given(SETTINGS.player) : given(SETTINGS.character);
     }
 
-    return Number(SETTINGS[kind]) || 0;
+    return given(SETTINGS[kind]);
 }
 
 function shown(el) {
@@ -223,6 +239,28 @@ function backgroundOf(el) {
     return el._orbemShadowBg;
 }
 
+function sourceOf(img) {
+    return img.getAttribute('data-look-src') || img.currentSrc || img.src;
+}
+
+function preload(el) {
+    const imgs = el.getElementsByTagName('img');
+
+    if (el._orbemPreloaded === imgs.length) {
+        return;
+    }
+
+    el._orbemPreloaded = imgs.length;
+
+    for (const img of imgs) {
+        const src = img.getAttribute('data-look-src') || img.src;
+
+        if (src) {
+            shapeOf(src);
+        }
+    }
+}
+
 function spriteOf(el) {
     const img = el.querySelector('img.engage') || el.querySelector('img');
 
@@ -230,9 +268,9 @@ function spriteOf(el) {
 }
 
 function measure(el, kind, origin, scale) {
-    const pct = percentOf(el, kind);
+    const pct = dropOf(el, kind);
 
-    if (!(pct > 0) || !shown(el)) {
+    if (null === pct || !shown(el)) {
         return null;
     }
 
@@ -263,9 +301,18 @@ function measure(el, kind, origin, scale) {
         return null;
     }
 
-    const src = img.getAttribute('data-look-src') || img.currentSrc || img.src;
+    preload(el);
 
-    return ovalFor(shapeOf(src), toMap(rect), pct);
+    const read = shapeOf(sourceOf(img));
+    const shape = read || el._orbemShape || null;
+
+    if (!shape) {
+        return false === read ? ovalFor(null, toMap(rect), pct) : null;
+    }
+
+    el._orbemShape = shape;
+
+    return ovalFor(shape, toMap(rect), pct);
 }
 
 function ensureLayer(map) {

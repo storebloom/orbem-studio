@@ -1611,6 +1611,7 @@ function showExplainer(slug, trigger) {
         '.' + escClass(slug) + '-explainer-item'
     );
     let autoCloseTimeout;
+    const shownAt = Date.now();
 
     // Shared close routine used by the click/key handler and the optional auto-close timer.
     const finishClose = () => {
@@ -1641,6 +1642,10 @@ function showExplainer(slug, trigger) {
     };
 
     const closeExplainer = (event) => {
+        if ('yes' === triggee.dataset?.theEnd && 1500 > Date.now() - shownAt) {
+            return;
+        }
+
         const clickClose = '1' === triggee.dataset?.clickclose ? true : !triggee.contains(event.target);
         if (
             (('keydown' === event.type &&
@@ -1953,6 +1958,14 @@ function saveMission(mission, value, position) {
                     materializeGravity(materialize);
                 }
             });
+        }
+
+        const ending = document.querySelector(
+            '.explainer-container[data-endsmission="' + mission + '"]'
+        );
+
+        if (ending && !ending.classList.contains('show-explainer')) {
+            setTimeout(() => showExplainer(ending.dataset.slug, null), 0);
         }
 
         if (theMission) {
@@ -8012,7 +8025,7 @@ function miroExplorePosition(v, a, b, d, x, $newest) {
                 }
 
                 if ('explore-area' === value.dataset.genre && 'yes' === value.dataset.interactToEnter) {
-                    const fromFront = enteredFromAllowedSide(value, finalCharPos);
+                    const fromFront = enteredFromAllowedSide(value, value.dataset.passDepth ? feetBox(finalCharPos) : finalCharPos);
 
                     if (fromFront && false === value.classList.contains('engage')) {
                         triggerIndicator(value, false, false, false);
@@ -8061,7 +8074,7 @@ function miroExplorePosition(v, a, b, d, x, $newest) {
                         return;
                     }
 
-                    if (!enteredFromAllowedSide(value, finalCharPos)) {
+                    if (!enteredFromAllowedSide(value, value.dataset.passDepth ? feetBox(finalCharPos) : finalCharPos)) {
                         return;
                     }
 
@@ -8124,7 +8137,15 @@ function miroExplorePosition(v, a, b, d, x, $newest) {
 
                 // For collectables.
                 if ('true' === value.dataset?.collectable) {
-                    if (value.dataset.mission && '' !== value.dataset.mission) {
+                    const stillNeeded = (value.dataset.missionneeds || '').split(',').some((slug) => {
+                        const needed = '' !== slug && document.querySelector(
+                            '.' + escClass(slug) + '-map-item:not(.no-point):not(.interacted-with)'
+                        );
+
+                        return needed && needed !== value;
+                    });
+
+                    if (value.dataset.mission && '' !== value.dataset.mission && !stillNeeded) {
                         saveMission(value.dataset.mission, value, position);
                     }
 
@@ -11468,6 +11489,12 @@ export function enterExplorePoint(value, mapUrl) {
     enterNewArea(position, weaponEl, mapUrl, landing || false, window.crewCharacters);
 }
 
+window.orbemEnterArea = function (area, mapUrl) {
+    'use strict';
+
+    enterExplorePoint(area, mapUrl);
+};
+
 /**
  * Handles character movement on the map interface.
  * This function sets up event listeners for keyboard and touch inputs
@@ -12948,6 +12975,37 @@ function getBlockDirection(
 
                 let adjust = true === enemy ? 5 : stepSpeed();
                 adjust = true === npc ? 1 : adjust;
+
+                if (!window.gravityMode && true === window.orbemNearestPush) {
+                    const pushes = [];
+
+                    if (collisionWallTop < characterTop) {
+                        pushes.push([collisionWallBottom - characterTop, 'top', 1]);
+                    }
+
+                    if (collisionWallBottom > characterBottom) {
+                        pushes.push([characterBottom - collisionWallTop, 'top', -1]);
+                    }
+
+                    if (collisionWallLeft < characterLeft) {
+                        pushes.push([collisionWallRight - characterLeft, 'left', 1]);
+                    }
+
+                    if (collisionWallRight > characterRight) {
+                        pushes.push([characterRight - collisionWallLeft, 'left', -1]);
+                    }
+
+                    if (0 < pushes.length) {
+                        pushes.sort((a, b) => a[0] - b[0]);
+
+                        const [depth, axis, way] = pushes[0];
+                        const by = Math.max(1, Math.min(adjust, Math.ceil(depth))) * way;
+
+                        final[axis] = ('top' === axis ? top : left) + by;
+                    }
+
+                    return;
+                }
 
                 if (
                     leftCollision &&
