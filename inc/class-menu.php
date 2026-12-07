@@ -496,7 +496,7 @@ class Menu
         $this->telemetry->orbemTlmEvent('wizard_mode_selected', ['mode' => $type]);
 
         foreach (['explore_shadow_characters', 'explore_shadow_items', 'explore_shadow_enemies'] as $shadow_option) {
-            add_option($shadow_option, '70');
+            add_option($shadow_option, '10');
         }
 
         update_option('explore_setup', 'true');
@@ -988,9 +988,9 @@ class Menu
                 'explore_multiplayer' => ['select', 'Multiplayer', 'Let players who are logged in and standing in the same area see each other. Requires login.', ['No', 'Yes']],
                 'explore_gain_feed' => ['select', 'Pickup feed', 'Show what the player gets — money, points, items, anything collected, bought, crafted or won — as a list down the right side of the screen, one line per thing in the order it arrived, each fading away after a few seconds. Replaces the little words that pop up over the player.', ['No', 'Yes']],
                 'explore_minimap' => ['select', 'Minimap', 'Show a small map of the area in the corner of the screen: its walls, doorways and the things in it, the people and enemies moving about, and the player as an arrow. Players click it to make it bigger.', ['No', 'Yes']],
-                'explore_shadow_characters' => ['number', 'Character shadow', 'A soft shadow on the ground under the main character and every NPC, sized to the shape the character is drawn: 70 fits it, higher is wider. A character\'s own Shadow field overrides it. Empty or 0: no shadow.'],
-                'explore_shadow_items' => ['number', 'Item shadow', 'A soft shadow on the ground under every item, weapon and building on the map, sized to the shape it is drawn: 70 fits it, higher is wider. An item\'s own Shadow field overrides it. Empty or 0: no shadow.'],
-                'explore_shadow_enemies' => ['number', 'Enemy shadow', 'A soft shadow on the ground under every enemy, sized to the shape it is drawn: 70 fits it, higher is wider. An enemy\'s own Shadow field overrides it. Empty or 0: no shadow.'],
+                'explore_shadow_characters' => ['number', 'Character shadow', 'A soft shadow on the ground under the main character and every NPC. How far below them it sits, as a percent of the shadow\'s height: 0 is tucked fully behind them, 10 just shows, 100 is all below them. A character\'s own Shadow field overrides it. Empty: no shadow.'],
+                'explore_shadow_items' => ['number', 'Item shadow', 'A soft shadow on the ground under every item, weapon and building on the map. How far below it sits, as a percent of the shadow\'s height: 0 is tucked fully behind it, 10 just shows, 100 is all below it. An item\'s own Shadow field overrides it. Empty: no shadow.'],
+                'explore_shadow_enemies' => ['number', 'Enemy shadow', 'A soft shadow on the ground under every enemy. How far below it sits, as a percent of the shadow\'s height: 0 is tucked fully behind it, 10 just shows, 100 is all below it. An enemy\'s own Shadow field overrides it. Empty: no shadow.'],
                 'explore_multiplayer_cap' => ['number', 'Players visible at once', 'How many other players one person sees before the rest are left out. The nearest are kept. Higher costs more on slower devices; 16 is a sensible ceiling.'],
                 'explore_player_name' => ['select', 'Add player name input', 'Do you want to add an input field where people can enter their names to use for character and dialogues?', ['Yes', 'No']],
                 'explore_autoplay_cutscene' => ['select', 'Autoplay cutscene dialogue', 'Do you want your cutscene dialogue to automatically go to the next line as it completes?', ['Yes', 'No']],
@@ -1202,6 +1202,10 @@ class Menu
 
         $type    = $settings[$option_name][0];
         $choices = $settings[$option_name][3] ?? [];
+
+        if (str_starts_with($option_name, 'explore_shadow_') && '' === trim((string) $value)) {
+            return '';
+        }
 
         switch ($type) {
             case 'upload':
