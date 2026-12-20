@@ -2093,6 +2093,10 @@ class Meta_Box {
                                         'upload',
                                         'Image shown after the item has been interacted with, if it does not disappear.'
                                 ],
+                                'explore-interaction-sound' => [
+                                        'upload',
+                                        'Sound that plays when the player interacts with this item, in whatever way its interaction type works: picking it up, breaking it, grabbing it to drag, being hurt by it, clicking it, opening the lock, or using the action key on it.'
+                                ],
                                 'explore-interacted-every' => [
                                         'number',
                                         'Swap to the interacted image on its own, every this many milliseconds, then back to the normal image. Needs an interacted image. Empty or 0: off.'

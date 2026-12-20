@@ -1876,6 +1876,7 @@ class Explore
                 $layer                          = $explore_point_meta['explore-layer'] ?? '';
                 $passable                       = (($explore_point_meta['explore-passable'] ?? '') === 'yes');
                 $interacted_with                = $explore_point_meta['explore-interacted'] ?? '';
+                $interaction_sound              = $explore_point_meta['explore-interaction-sound'] ?? '';
                 $interacted_every               = max(0, intval($explore_point_meta['explore-interacted-every'] ?? 0));
                 $interacted_hold                = max(0, intval($explore_point_meta['explore-interacted-hold'] ?? 0));
                 $crew_mate                      = $explore_point_meta['explore-crew-mate'] ?? '';
@@ -2110,6 +2111,11 @@ class Explore
                     if (false === empty($height) && false === empty($width)) {
                         $html .= ' data-height="' . esc_attr($height) . '"';
                         $html .= ' data-width="' . esc_attr($width) . '"';
+                    }
+
+                    // Sound when interacted with.
+                    if ('explore-point' === $explore_point->post_type && false === empty($interaction_sound)) {
+                        $html .= ' data-interaction-sound="' . esc_url($interaction_sound) . '"';
                     }
 
                     // Interacted with image.

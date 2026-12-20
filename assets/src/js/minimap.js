@@ -32,6 +32,7 @@ const state = {
     groundKey: '',
     areaKey: '',
     area: { width: 0, height: 0 },
+    origin: { left: 0, top: 0 },
     stillReadAt: 0,
     size: 'small',
     lastPlayer: null,
@@ -67,13 +68,29 @@ function shown(el) {
     return 'none' !== cs.display && 'hidden' !== cs.visibility && '0' !== cs.opacity;
 }
 
-/** Where a thing is in the area, from the engine's own left/top. */
+/** Where left 0, top 0 is on the map picture, which is centred in an area of another size. */
+function itemOrigin() {
+    const img = mapImage();
+    const map = document.querySelector('.default-map');
+
+    if (!img || !map || !img.offsetWidth) {
+        return { left: 0, top: 0 };
+    }
+
+    const i = img.getBoundingClientRect();
+    const m = map.getBoundingClientRect();
+    const scale = i.width / img.offsetWidth || 1;
+
+    return { left: (m.left - i.left) / scale, top: (m.top - i.top) / scale };
+}
+
+/** Where a thing is on the map picture, from the engine's own left/top. */
 function boxOf(el) {
     const cs = window.getComputedStyle(el);
 
     return {
-        left: parseFloat(el.style.left) || parseFloat(cs.left) || 0,
-        top: parseFloat(el.style.top) || parseFloat(cs.top) || 0,
+        left: (parseFloat(el.style.left) || parseFloat(cs.left) || 0) + state.origin.left,
+        top: (parseFloat(el.style.top) || parseFloat(cs.top) || 0) + state.origin.top,
         width: el.offsetWidth || parseFloat(cs.width) || 0,
         height: el.offsetHeight || parseFloat(cs.height) || 0,
     };
@@ -218,6 +235,7 @@ function drawStill() {
     const items = Array.from(document.querySelectorAll('.default-map .map-item'));
 
     state.area = area;
+    state.origin = itemOrigin();
 
     drawGround(area, width, height, items.filter((el) => shown(el) && covers(el, area)));
 

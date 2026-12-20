@@ -4,7 +4,7 @@ Tags: game engine, rpg, video game, game-dev, narrative game
 Requires at least: 6.1
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.9.2
+Stable tag: 1.9.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -243,6 +243,11 @@ Documentation is available at https://orbem.studio/orbem-studio/docs/readme
 Tutorials are available on the Orbem Studio YouTube channel at https://youtube.com/@orbemstudio
 
 == Changelog ==
+
+= 1.9.3 =
+* Add interaction sounds: a new "Interaction Sound" field on items plays a sound when the player interacts with them, in whatever way the item works: picked up, broken, dragged, hurt by, clicked, unlocked, or used with the action key. It follows the player's sound effects volume.
+* Fix the spacebar making the player punch or charge an attack while a cutscene is showing.
+* Fix the minimap arrow not lining up with the items and walls around the player in areas whose map image is larger or smaller than the standard size.
 
 = 1.9.2 =
 * Fix shadow sizings.
