@@ -22,6 +22,7 @@ let talkAudio = '';
 let typeWriterTimeout;
 let shiftIsPressed = false;
 let spaceIsPressed = false;
+let spaceIsCutscene = false;
 let chargeAttackTimeout;
 let inHazard = false;
 let hazardItem = false;
@@ -470,6 +471,7 @@ function engageClickableTimes()
             clickable.addEventListener('click', () => {
                 const clickableName = cleanClassName(clickable.className);
 
+                playInteractionSound(clickable);
                 revealCutscene(clickable);
                 removeCutscene(clickable);
                 interactWithItem(clickable);
@@ -777,6 +779,53 @@ function playSfx(name) {
 }
 
 window.orbemSfx = playSfx;
+
+const interactionSounds = {};
+const lastInteraction = new WeakMap();
+
+function interactionSound(url) {
+    'use strict';
+
+    if (!interactionSounds[url]) {
+        interactionSounds[url] = new Audio(url);
+        interactionSounds[url].preload = 'auto';
+    }
+
+    return interactionSounds[url];
+}
+
+function loadInteractionSounds() {
+    'use strict';
+
+    document.querySelectorAll('.default-map [data-interaction-sound]').forEach((item) => {
+        interactionSound(item.dataset.interactionSound);
+    });
+}
+
+function playInteractionSound(item) {
+    'use strict';
+
+    const url = item?.dataset?.interactionSound;
+
+    if (!url) {
+        return;
+    }
+
+    const now = Date.now();
+    const last = lastInteraction.get(item) || 0;
+
+    lastInteraction.set(item, now);
+
+    if (300 > now - last) {
+        return;
+    }
+
+    const sound = interactionSound(url);
+
+    sound.volume = undefined === window.sfxVolume ? 1 : window.sfxVolume;
+    sound.currentTime = 0;
+    sound.play().catch(() => {});
+}
 
 // Storage menu functionality.
 function engageStorageMenus() {
@@ -2772,6 +2821,7 @@ function openLock(lock) {
     const name = cleanClassName(lock.className);
 
     playSfx('explore_sfx_use');
+    playInteractionSound(lock);
 
     if (keyItem) {
         removeItemFromStorage(keyItem.getAttribute('title'), 'key');
@@ -3907,7 +3957,7 @@ function applyAreaScale(scale) {
 
     let world = container.querySelector('.game-world');
 
-    if (1 === scale && false === dayNightWanted(container) && false === weatherWanted(container)) {
+    if (1 === scale && false === dayNightWanted(container) && false === weatherWanted(container) && true !== window.orbemKeepWorldLayer) {
         clearInterval(window.dayNightTimer);
         clearInterval(window.dayNightLightTimer);
         world?.querySelector(':scope > .day-night-shade')?.remove();
@@ -4315,6 +4365,7 @@ const enterNewArea = (function () {
                             applyItemGravity();
 
                             cycleInteractedImages();
+                            loadInteractionSounds();
 
                             // Apply gravity to all characters and enemies in the area.
                             applyEntityGravity();
@@ -7471,6 +7522,7 @@ export function engageExploreGame() {
     applyItemGravity();
 
     cycleInteractedImages();
+    loadInteractionSounds();
 
     // Apply gravity to all characters and enemies in the area.
     applyEntityGravity();
@@ -7838,6 +7890,7 @@ function miroExplorePosition(v, a, b, d, x, $newest) {
 
                         addUserPoints(newAmount, 'health', 'hazard', false, '');
 
+                        playInteractionSound(value);
                         redirectAfterInteraction(value);
 
                         // Push character away from hazard center.
@@ -8296,6 +8349,14 @@ function miroExplorePosition(v, a, b, d, x, $newest) {
                     value.remove();
                 }
 
+                if (
+                    'true' === value.dataset.collectable &&
+                    false === value.classList.contains('interacted-with') &&
+                    false === value.classList.contains('no-point')
+                ) {
+                    playInteractionSound(value);
+                }
+
                 // remove item on collision if collectable.
                 if ('true' === value.dataset.collectable && 'no' !== value.dataset.disappear) {
                     value.remove();
@@ -8422,6 +8483,8 @@ function miroExplorePosition(v, a, b, d, x, $newest) {
                         false === value.classList.contains('interacted-with') &&
                         false === value.classList.contains('no-point')
                     ) {
+                        playInteractionSound(value);
+
                         // Add item to storage menu.
                         storeExploreItem(value);
 
@@ -12096,6 +12159,10 @@ function setStaticMCImage(mapChar, direction, weaponChange) {
     }
 }
 
+function cutsceneIsShowing() {
+    return null !== document.querySelector('.map-cutscene.engage');
+}
+
 /**
  * Add character hit/interaction ability to spacebar (key 32).
  */
@@ -12104,16 +12171,20 @@ function addCharacterHit() {
 
     // Reset shiftispressed if you let go of it.
     document.addEventListener('keydown', (event) => {
+        if ('Space' === event.code && false === event.repeat) {
+            spaceIsCutscene = cutsceneIsShowing();
+        }
+
         if (false !== window.allowHit) {
             if (true === ['ShiftLeft', 'ShiftRight'].includes(event.code)) {
                 shiftIsPressed = true;
             }
 
-            if ('Space' === event.code) {
+            if ('Space' === event.code && false === spaceIsCutscene) {
                 spaceIsPressed = true;
 
                 chargeAttackTimeout = setTimeout(() => {
-                    if (true === spaceIsPressed) {
+                    if (true === spaceIsPressed && false === cutsceneIsShowing()) {
                         document.querySelector('#map-character').dataset.charge = 'true';
                         document
                             .querySelector('.game-container')
@@ -12287,6 +12358,14 @@ function characterHitEvent(event) {
             // Trigger charge attack if started.
             spaceIsPressed = false;
             clearTimeout(chargeAttackTimeout);
+
+            if (cutsceneIsShowing() || ('Space' === event.code && true === spaceIsCutscene)) {
+                chargeAttackInProgress = false;
+                mapChar.dataset.charge = 'false';
+                document.querySelector('.game-container')?.classList.remove('charging');
+
+                return;
+            }
 
             if (weapon && false === heavyAttackInProgress) {
                 const isSpell = weapon.classList.contains('spell');
@@ -12625,6 +12704,7 @@ function characterHitEvent(event) {
 
             if ('yes' === indicator.dataset.crafting) {
                 indicator.dataset.crafting = '';
+                playInteractionSound(document.querySelector('.default-map [data-crafting="yes"].engage'));
                 openCrafting();
             }
 
@@ -12636,6 +12716,7 @@ function characterHitEvent(event) {
                 interactWith?.classList.remove('engage');
 
                 if (interactWith) {
+                    playInteractionSound(interactWith);
                     document.dispatchEvent(new CustomEvent('orbem:interact', { detail: { id: interactWith.id, element: interactWith } }));
                 }
             }
@@ -12659,6 +12740,7 @@ function characterHitEvent(event) {
             }
 
             if (minigame && minigameEl && '' !== minigame) {
+                playInteractionSound(minigameEl);
                 engageMinigameLogic(minigameEl);
                 indicator.dataset.minigame = '';
             }
@@ -13888,6 +13970,7 @@ function dragItem() {
         }
 
         itemToDrag.classList.add('currently-dragging');
+        playInteractionSound(itemToDrag);
         window.isDragging = '-drag';
         window.draggingDirection = dragDirection;
     } else {
@@ -14731,6 +14814,7 @@ function checkIfHazardHurts() {
             hurtAnimation();
 
             addUserPoints(newAmount, 'health', 'hazard', '');
+            playInteractionSound(hazardItem);
         }
 
         if (false !== hazardItem) {

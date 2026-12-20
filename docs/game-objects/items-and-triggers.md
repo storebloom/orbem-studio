@@ -38,6 +38,7 @@ Items players can collect/break/get damaged by/drag throughout the game world, p
 
 - **Video Override** (`explore-video-override`): Upload a video that replaces the featured image when displayed
 - **Interacted Image** (`explore-interacted`): Image shown after the item is interacted with, if it does not disappear
+- **Interaction Sound** (`explore-interaction-sound`): Audio that plays when the item is interacted with, whatever its interaction type: picked up, broken, grabbed to drag, hurt by, clicked, unlocked, or used with the action key. Follows the player's SFX volume
 - **Passable** (`explore-passable`): Radio (`yes`/`no`) — whether the player can walk over this item after interaction
 - **Disappear** (`explore-disappear`): Radio (`yes`/`no`) — whether this item is removed from the map after interaction
 - **Is Strong** (`explore-is-strong`): Radio (`yes`/`no`) — require the Strength ability to interact with this item
