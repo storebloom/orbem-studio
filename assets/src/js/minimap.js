@@ -39,8 +39,9 @@ const state = {
     angle: Math.PI / 2,
 };
 
-function enabled() {
-    return !!(window.OrbemOrder && 'yes' === OrbemOrder.minimap);
+/** Whether the area being stood in shows it (its "Minimap" field). */
+function wanted(box) {
+    return 'yes' === (box.dataset.minimap || (window.OrbemOrder && OrbemOrder.minimap));
 }
 
 function container() {
@@ -504,7 +505,7 @@ function tick() {
     const box = container();
 
     // Not until the game is showing: no start screen with a map over it.
-    if (!box || !shown(box) || !document.querySelector('#map-character .map-character-icon.engage')) {
+    if (!box || !wanted(box) || !shown(box) || !document.querySelector('#map-character .map-character-icon.engage')) {
         state.root.hidden = true;
         return;
     }
@@ -527,7 +528,7 @@ function tick() {
 }
 
 function start() {
-    if (!enabled() || document.getElementById('orbem-minimap')) {
+    if (document.getElementById('orbem-minimap')) {
         return;
     }
 

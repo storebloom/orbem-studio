@@ -4,7 +4,7 @@ Tags: game engine, rpg, video game, game-dev, narrative game
 Requires at least: 6.1
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.9.3
+Stable tag: 1.9.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -243,6 +243,15 @@ Documentation is available at https://orbem.studio/orbem-studio/docs/readme
 Tutorials are available on the Orbem Studio YouTube channel at https://youtube.com/@orbemstudio
 
 == Changelog ==
+
+= 1.9.4 =
+* Add a Minimap field to areas: show or hide the minimap per area. Areas that don't say follow the old game-wide minimap option.
+* Add a cutscene that plays before a game's timer starts. The timer waits until the cutscene is over.
+* Add settling weather: a new "Weather Settles" field on areas lets snow lie on the ground while it falls and rain leave puddles, both fading once the weather has passed. Off unless an area turns it on. The ground darkens while it is wet with rain. Snow piles and puddles appear one by one the longer it snows or rains, and the orbem_weather filter can give a snow ground picture to fade in (snowFloor) and other pile and puddle pictures (piles, puddles). The page is told how much snow and rain lies on the ground (data-snow-cover and data-rain-cover on the game container, and an orbem:weather-cover event) so other scripts can react to it.
+* Add window.orbemWeatherForecast(), which tells other scripts about the weather falling now or coming next: what it brings, how long until it starts and ends, and where on the day's clock it starts and ends.
+* Change "Often" weather to come two to four times every day, instead of up to three times and some days not at all.
+* Fix {{playerName}} showing as the raw tag after walking from one area to another. The score tags had the same problem and are fixed too.
+* Fix an NPC not walking its path after a cutscene set to move it "after", whether or not the cutscene's character was chosen, and whether the cutscene was started by talking to them or automatically.
 
 = 1.9.3 =
 * Add interaction sounds: a new "Interaction Sound" field on items plays a sound when the player interacts with them, in whatever way the item works: picked up, broken, dragged, hurt by, clicked, unlocked, or used with the action key. It follows the player's sound effects volume.

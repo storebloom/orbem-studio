@@ -6,7 +6,10 @@ import '../sass/weather.scss';
 const CYCLE = 10 * 60 * 1000;
 
 /** The most stretches of weather in a day, by frequency. */
-const MOST = { often: 3, occasionally: 2, rarely: 1 };
+const MOST = { often: 4, occasionally: 2, rarely: 1 };
+
+/** The fewest, by frequency: "often" has weather every day. */
+const LEAST = { often: 2 };
 
 /** How long a stretch lasts, shortest and longest, as a share of a day. */
 const SPELL = [2 / 24, 4 / 24];
@@ -39,6 +42,12 @@ const DIM = { rain: 0.18, lightning: 0.28 };
 /** How long the fade in and out takes (the CSS transition), in ms. */
 const FADE = 6000;
 
+/** How long settled snow or rain takes to cover the ground, and to go once it stops, in ms. */
+const SETTLE = { rise: 150000, fall: 300000 };
+
+/** The covers others hear about (orbem:weather-cover) when one is crossed. */
+const COVER_STEPS = [0.3, 0.6];
+
 const state = {
     root: null,
     layers: [],
@@ -54,6 +63,7 @@ const state = {
     shown: false,
     loop: 0,
     strikeTimer: 0,
+    coverKey: '',
 };
 
 function container() {
@@ -104,7 +114,16 @@ function spell() {
     const time = days(now);
     const day = Math.floor(time);
     const into = time - day;
-    const count = Math.floor(hash(state.seed, day) * (MOST[state.frequency] + 1));
+    const current = spells(day).find(({ begins, length }) => into >= begins && into < begins + length);
+
+    return current ? { wet: true, turn: current.turn } : { wet: false, turn: day * 3 };
+}
+
+/** One day's stretches of weather, as shares of the day, and whose turn each is. */
+function spells(day) {
+    const least = LEAST[state.frequency] || 0;
+    const count = least + Math.floor(hash(state.seed, day) * (MOST[state.frequency] - least + 1));
+    const out = [];
 
     for (let i = 0; i < count; i++) {
         const part = 1 / count;
@@ -112,20 +131,24 @@ function spell() {
         const length = Math.min(SPELL[0] + hash(state.seed + 101 + i, day) * (SPELL[1] - SPELL[0]), part - 2 * margin);
         const begins = i * part + margin + hash(state.seed + 211 + i, day) * (part - 2 * margin - length);
 
-        if (into >= begins && into < begins + length) {
-            return { wet: true, turn: day * 3 + i };
-        }
+        out.push({ begins, length, turn: day * 3 + i });
     }
 
-    return { wet: false, turn: day * 3 };
+    return out;
 }
 
 /** What falls now: one of the chosen kinds, their turn by the cycle, with wind now and then on top. */
 function plan() {
-    const chosen = state.chosen;
     const { wet, turn: n } = spell();
 
-    if (!wet || !chosen.length) {
+    return wet ? turnKinds(n) : [];
+}
+
+/** What falls on a turn of the weather. */
+function turnKinds(n) {
+    const chosen = state.chosen;
+
+    if (!chosen.length) {
         return [];
     }
 
@@ -479,6 +502,294 @@ function thunder() {
     }, 200 + Math.random() * 1300);
 }
 
+// Settling
+
+/**
+ * How much snow and how much rain lies on the ground now, 0 to 1: built up
+ * through each stretch that brought it and fading after, from the same
+ * schedule as the sky, so a page opened mid-snowfall already has it lying.
+ */
+function covers(now) {
+    const out = { snow: 0, rain: 0 };
+    const runs = { snow: [], rain: [] };
+
+    const add = (kinds, start, end) => {
+        const kind = kinds.includes('snow') ? 'snow' : (kinds.includes('rain') || kinds.includes('drizzle') ? 'rain' : '');
+        const last = kind ? runs[kind][runs[kind].length - 1] : null;
+
+        if (!kind || start > now) {
+            return;
+        }
+
+        if (last && start <= last.end + 1) {
+            last.end = Math.max(last.end, end);
+        } else {
+            runs[kind].push({ start, end });
+        }
+    };
+
+    const total = () => {
+        Object.keys(runs).forEach((kind) => runs[kind].forEach(({ start, end }) => {
+            const built = Math.min(1, (Math.min(now, end) - start) / SETTLE.rise);
+            const left = now <= end ? built : built * Math.max(0, 1 - (now - end) / SETTLE.fall);
+
+            out[kind] = Math.max(out[kind], left);
+        }));
+
+        return out;
+    };
+
+    if (!state.chosen.length) {
+        return out;
+    }
+
+    if (!MOST[state.frequency]) {
+        const n = Math.floor(now / CYCLE);
+
+        for (let k = n - 6; k <= n; k++) {
+            add(turnKinds(k), k * CYCLE, (k + 1) * CYCLE);
+        }
+
+        return total();
+    }
+
+    const data = container()?.dataset || {};
+    const dayMs = (parseFloat(data.dayNightCycle) || 60) * 60000;
+    const time = days(now);
+    const day = Math.floor(time);
+    const dayStart = now - (time - day) * dayMs;
+
+    for (let d = day - 1; d <= day; d++) {
+        spells(d).forEach(({ begins, length, turn }) => {
+            const start = dayStart + (d - day + begins) * dayMs;
+
+            add(turnKinds(turn), start, start + length * dayMs);
+        });
+    }
+
+    return total();
+}
+
+/** Patches of snow, where it lies first. */
+/** Pictures at seeded spots, none touching another, each with the cover it appears at, so more lie the longer the weather lasts. */
+function scatter(seed, salt, kind, pictures, width, height) {
+    const rand = random(seed * 13 + salt);
+    const w = width || 5000;
+    const h = height || 4517;
+    const count = Math.max(8, Math.min(200, Math.round((w * h) / 150000)));
+    const placed = [];
+    let body = '';
+
+    if (!pictures.length) {
+        return body;
+    }
+
+    for (let i = 0; i < count; i++) {
+        const picture = pictures[Math.floor(rand() * pictures.length)];
+        const scale = 0.12 + rand() * 0.14;
+        const half = { x: (700 * scale) / 2 + 20, y: (400 * scale) / 2 + 20 };
+        let spot = null;
+
+        for (let tries = 0; tries < 30 && !spot; tries++) {
+            const x = half.x + rand() * (w - 2 * half.x);
+            const y = half.y + rand() * (h - 2 * half.y);
+
+            if (!placed.some(other => Math.abs(other.x - x) < other.half.x + half.x && Math.abs(other.y - y) < other.half.y + half.y)) {
+                spot = { x, y, half };
+            }
+        }
+
+        if (!spot) {
+            continue;
+        }
+
+        placed.push(spot);
+
+        const at = (0.15 + (i / count) * 0.7).toFixed(3);
+        const flip = rand() < 0.5 ? -1 : 1;
+
+        body += `<img class="ow-wx-${kind}" src="${encodeURI(picture)}" alt="" draggable="false" style="left:${((spot.x / w) * 100).toFixed(2)}%;top:${((spot.y / h) * 100).toFixed(2)}%;--at:${at};--scale:${scale.toFixed(3)};--flip:${flip}">`;
+    }
+
+    return body;
+}
+
+/** The ground all white, a little speckled so it is not flat. */
+function snowField(seed) {
+    const rand = random(seed * 17 + 3);
+    let body = '<rect width="256" height="256" fill="#eef3fa"/>';
+
+    for (let i = 0; i < 40; i++) {
+        body += `<rect x="${(rand() * 254).toFixed(0)}" y="${(rand() * 254).toFixed(0)}" width="2" height="2" fill="${rand() < 0.5 ? '#dbe4f0' : '#ffffff'}"/>`;
+    }
+
+    return svg(256, 256, body);
+}
+
+/** Puddles, where rain gathers. */
+function puddleField(seed) {
+    const rand = random(seed * 19 + 11);
+    let body = '';
+
+    for (let i = 0; i < 6; i++) {
+        const cx = 100 + rand() * 1000;
+        const cy = 100 + rand() * 1000;
+        const rx = 30 + rand() * 70;
+        const ry = rx * (0.35 + rand() * 0.2);
+
+        body += `<ellipse cx="${cx.toFixed(0)}" cy="${cy.toFixed(0)}" rx="${rx.toFixed(0)}" ry="${ry.toFixed(0)}" fill="rgb(52 70 98 / 0.5)"/>`
+            + `<ellipse cx="${(cx - rx * 0.25).toFixed(0)}" cy="${(cy - ry * 0.3).toFixed(0)}" rx="${(rx * 0.45).toFixed(0)}" ry="${(ry * 0.3).toFixed(0)}" fill="rgb(190 210 235 / 0.35)"/>`;
+    }
+
+    return svg(1200, 1200, body);
+}
+
+function groundKey() {
+    const data = container()?.dataset || {};
+
+    return [state.seed, data.weatherSnowFloor || '', data.weatherPiles || '', data.weatherPuddles || ''].join('|');
+}
+
+function groundLayer() {
+    const layer = document.createElement('div');
+
+    layer.className = 'ow-wx-ground';
+    layer.setAttribute('aria-hidden', 'true');
+    layer.dataset.seed = String(state.seed);
+    layer.dataset.key = groundKey();
+    layer.innerHTML = '<div class="ow-wx-snow"></div><div class="ow-wx-puddles"></div><div class="ow-wx-piles"></div>';
+
+    const floor = container()?.dataset.weatherSnowFloor || '';
+    const snow = layer.querySelector('.ow-wx-snow');
+
+    if (floor) {
+        snow.style.backgroundImage = `url("${floor.replace(/"/g, '%22')}")`;
+        snow.classList.add('is-picture');
+    } else {
+        snow.style.backgroundImage = snowField(state.seed);
+    }
+
+    const map = container()?.querySelector('.container-image');
+    const pictures = (container()?.dataset.weatherPiles || '').split(' ').filter(Boolean);
+
+    const puddles = (container()?.dataset.weatherPuddles || '').split(' ').filter(Boolean);
+    const wet = layer.querySelector('.ow-wx-puddles');
+
+    layer.querySelector('.ow-wx-piles').innerHTML = scatter(state.seed, 5, 'pile', pictures, map?.offsetWidth || 0, map?.offsetHeight || 0);
+
+    if (puddles.length) {
+        wet.classList.add('is-pictures');
+        wet.innerHTML = scatter(state.seed, 29, 'puddle', puddles, map?.offsetWidth || 0, map?.offsetHeight || 0);
+    } else {
+        wet.style.backgroundImage = puddleField(state.seed);
+    }
+
+    return layer;
+}
+
+/** Tell whoever listens when a cover crosses one of COVER_STEPS, or the area changes. */
+function publish(cover) {
+    const box = container();
+    const level = value => COVER_STEPS.filter(step => value >= step).length;
+    const key = [state.seed, level(cover.snow), level(cover.rain)].join('|');
+
+    if (box) {
+        box.dataset.snowCover = cover.snow.toFixed(2);
+        box.dataset.rainCover = cover.rain.toFixed(2);
+    }
+
+    if (key !== state.coverKey) {
+        state.coverKey = key;
+        document.dispatchEvent(new CustomEvent('orbem:weather-cover', { detail: { snow: cover.snow, rain: cover.rain } }));
+    }
+}
+
+/** Snow lying and puddles standing on the ground, in areas whose weather settles. */
+function settle() {
+    const box = container();
+
+    if (!box) {
+        return;
+    }
+
+    let layer = box.querySelector('.ow-wx-ground');
+
+    if ('yes' !== box.dataset.weatherSettles || !state.chosen.length) {
+        layer?.remove();
+        box.style.removeProperty('--wx-damp');
+        publish({ snow: 0, rain: 0 });
+        return;
+    }
+
+    if (layer && layer.dataset.key !== groundKey()) {
+        layer.remove();
+        layer = null;
+    }
+
+    if (!layer) {
+        layer = groundLayer();
+    }
+
+    const map = box.querySelector('.container-image');
+
+    if (map && map.nextElementSibling !== layer) {
+        map.after(layer);
+    } else if (!map && layer.parentElement !== box) {
+        box.prepend(layer);
+    }
+
+    const cover = covers(Date.now() + state.skew);
+
+    layer.style.setProperty('--wx-snow', cover.snow.toFixed(3));
+    layer.style.setProperty('--wx-rain', cover.rain.toFixed(3));
+    box.style.setProperty('--wx-damp', cover.rain.toFixed(3));
+    publish(cover);
+}
+
+/**
+ * The stretch of weather falling now, or else the next one: what it brings,
+ * how long until it starts and ends (ms), and where it starts and ends on
+ * the day's clock (0–1, midnight to midnight). Null when the area has no
+ * weather, or has it always.
+ */
+function forecast() {
+    if (!state.chosen.length || !MOST[state.frequency]) {
+        return null;
+    }
+
+    const now = Date.now() + state.skew;
+    const data = container()?.dataset || {};
+    const dayMs = (parseFloat(data.dayNightCycle) || 60) * 60000;
+    const time = days(now);
+    const day = Math.floor(time);
+    const dayStart = now - (time - day) * dayMs;
+
+    for (let d = day; d <= day + 2; d++) {
+        const found = spells(d).find(({ begins, length }) => dayStart + (d - day + begins + length) * dayMs > now);
+
+        if (found) {
+            const start = dayStart + (d - day + found.begins) * dayMs;
+            const end = start + found.length * dayMs;
+
+            return {
+                kinds: turnKinds(found.turn),
+                on: start <= now,
+                startsIn: Math.max(0, start - now),
+                endsIn: end - now,
+                begins: found.begins,
+                ends: (found.begins + found.length) % 1,
+                dayMs,
+            };
+        }
+    }
+
+    return null;
+}
+
+window.orbemWeatherForecast = forecast;
+window.orbemWeatherCover = () => covers(Date.now() + state.skew);
+window.orbemWeatherNow = () => plan();
+
 // Keeping up with the area
 
 /** Read the area's weather off the game container. */
@@ -553,6 +864,8 @@ function check() {
             begin(next, false);
         }
     }
+
+    settle();
 
     const show = state.chosen.length > 0 && playing();
 

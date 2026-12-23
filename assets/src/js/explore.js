@@ -667,6 +667,7 @@ function moveNPC(npc, cutscene, areaCutscene, cutPosition) {
                                     // If not repeat and position is at end, clear interval.
                                 } else if (pathCount === nextPosition) {
                                     clearInterval(walkingInterval);
+                                    npc._walkingAway = false;
                                     playCutscene(cutPosition, areaCutscene);
                                 }
 
@@ -2322,6 +2323,8 @@ const missionTimers = new Map();
 // Missions that ran out while on this page, so leaving them clears the saved "no time left" and coming back is a fresh try.
 const missionTimedOut = new Set();
 const missionTimeUps = [];
+const missionTimerWaits = new Map();
+const MISSION_TIMER_SCENE_WAIT = 10000;
 let missionTimerTick = null;
 let missionTimerLast = 0;
 
@@ -2486,6 +2489,21 @@ function syncMissionTimers() {
 
             // Time saved from before a refresh, used once: after that this page's own count is the one that is right.
             const saved = parseInt(el.dataset.timerLeft, 10);
+            const opening = el.dataset.timerStartCutscene;
+
+            if (opening && 'yes' !== el.dataset.timerStarted && isNaN(saved)) {
+                const wait = missionTimerWaits.get(slug);
+
+                if (wait && wait.cutscene === opening) {
+                    wait.el = el;
+                } else {
+                    missionTimerWaits.set(slug, { el, cutscene: opening, asked: 0, seen: false });
+                }
+
+                return;
+            }
+
+            missionTimerWaits.delete(slug);
             const left = 0 <= saved ? Math.min(saved, seconds * 1000) : seconds * 1000;
 
             delete el.dataset.timerLeft;
@@ -2506,6 +2524,12 @@ function syncMissionTimers() {
         }
     });
 
+    missionTimerWaits.forEach((wait, slug) => {
+        if (!present.has(slug)) {
+            missionTimerWaits.delete(slug);
+        }
+    });
+
     missionTimedOut.forEach((slug) => {
         if (!present.has(slug)) {
             missionTimedOut.delete(slug);
@@ -2513,7 +2537,7 @@ function syncMissionTimers() {
         }
     });
 
-    if ((missionTimers.size || missionTimeUps.length) && !missionTimerTick) {
+    if ((missionTimers.size || missionTimeUps.length || missionTimerWaits.size) && !missionTimerTick) {
         missionTimerLast = performance.now();
         missionTimerTick = setInterval(tickMissionTimers, 250);
     }
@@ -2576,6 +2600,60 @@ function playMissionTimeUps() {
     }
 }
 
+function playMissionTimerOpenings() {
+    'use strict';
+
+    if (!missionTimerWaits.size) {
+        return;
+    }
+
+    const fade = document.querySelector('.game-container')?.dataset.fadeout;
+    const clear =
+        true === window.allowMovement &&
+        !document.hidden &&
+        '' !== fade &&
+        'true' !== fade &&
+        !!document.querySelector('.default-map') &&
+        !document.querySelector('.map-cutscene.engage, .show-explainer');
+
+    for (const [slug, wait] of [...missionTimerWaits]) {
+        const cutscene = document.querySelector(
+            '.' + escClass(wait.cutscene) + '-map-cutscene'
+        );
+
+        if ('yes' === wait.el.dataset.timerDone) {
+            missionTimerWaits.delete(slug);
+            continue;
+        }
+
+        if (cutscene?.classList.contains('engage')) {
+            wait.seen = true;
+            continue;
+        }
+
+        if (!clear) {
+            continue;
+        }
+
+        if (cutscene && !wait.seen && !wait.asked) {
+            wait.asked = performance.now();
+            cutscene.classList.remove('been-viewed');
+            engageCutscene(wait.cutscene, false);
+            wait.seen = cutscene.classList.contains('engage');
+
+            return;
+        }
+
+        if (cutscene && !wait.seen && MISSION_TIMER_SCENE_WAIT > performance.now() - wait.asked) {
+            continue;
+        }
+
+        wait.el.dataset.timerStarted = 'yes';
+        missionTimerWaits.delete(slug);
+        syncMissionTimers();
+    }
+}
+
 function tickMissionTimers() {
     'use strict';
 
@@ -2611,9 +2689,10 @@ function tickMissionTimers() {
     }
 
     playMissionTimeUps();
+    playMissionTimerOpenings();
     drawTopClock();
 
-    if (!missionTimers.size && !missionTimeUps.length) {
+    if (!missionTimers.size && !missionTimeUps.length && !missionTimerWaits.size) {
         clearInterval(missionTimerTick);
         missionTimerTick = null;
     }
@@ -3721,6 +3800,10 @@ function setWeatherData(container, weather) {
     container.dataset.weatherFrequency = sky.frequency || 'always';
     container.dataset.weatherSeed = sky.seed || 0;
     container.dataset.weatherNow = sky.now || '';
+    container.dataset.weatherSettles = sky.settles ? 'yes' : 'no';
+    container.dataset.weatherSnowFloor = sky.snowFloor || '';
+    container.dataset.weatherPiles = (sky.piles || []).join(' ');
+    container.dataset.weatherPuddles = (sky.puddles || []).join(' ');
 }
 
 function weatherWanted(container) {
@@ -4271,6 +4354,7 @@ const enterNewArea = (function () {
                             // later error can't skip the wrapping.
                             setDayNightData(container, newMapItems['day-night']);
                             setWeatherData(container, newMapItems.weather);
+                            container.dataset.minimap = newMapItems.minimap || '';
                             applyAreaScale(newMapItems['area-scale']);
 
                             // Engage walking.
@@ -4378,6 +4462,8 @@ const enterNewArea = (function () {
 
                             // Engage communicate click.
                             communicateParentClick();
+
+                            replaceTextTokens();
 
                             // Swap dialogue text/audio to match visitor's browser language before engaging.
                             applyLanguageTranslations();
@@ -4564,13 +4650,7 @@ const enterNewArea = (function () {
                             engageTransportFunction();
                         }
 
-                        const mainCharName = document.querySelector('#map-character .map-character-icon').alt.replace(' static', '');
-                        const currentPlayerName = '' !== window.playerName ? window.playerName : mainCharName;
-                        replaceNameInBody('{{playerName}}', currentPlayerName);
-
-                        // Update current scores for realtime / high score counters.
-                        replaceScoreTokens();
-                        replaceScoresInBody();
+                        replaceTextTokens();
                         window.orbemAreaChanged = position;
                     }, 100);
                 });
@@ -4584,6 +4664,16 @@ const enterNewArea = (function () {
         }
     };
 })();
+
+function replaceTextTokens() {
+    'use strict';
+
+    const mainCharName = document.querySelector('#map-character .map-character-icon').alt.replace(' static', '');
+
+    replaceNameInBody('{{playerName}}', '' !== window.playerName ? window.playerName : mainCharName);
+    replaceScoreTokens();
+    replaceScoresInBody();
+}
 
 function replaceScoreTokens() {
     'use strict';
@@ -10677,12 +10767,23 @@ function afterCutscene(cutscene, areaCutscene, character) {
     const cutsceneName = cleanClassName(cutscene.className).replace(' ', '');
     const bossFight = cutscene.dataset.boss;
     const selectedCutsceneCharacter = cutscene.dataset?.character ?? character;
-    const cutsceneCharacter =
+    let cutsceneCharacter =
         selectedCutsceneCharacter && false === Number.isFinite(Number(selectedCutsceneCharacter))
             ? document.querySelector(
                 '.' + escClass(selectedCutsceneCharacter) + '-map-item',
             )
             : false;
+
+    if (!cutsceneCharacter && selectedCutsceneCharacter) {
+        const speakerEl = document.getElementById(String(selectedCutsceneCharacter));
+
+        cutsceneCharacter = speakerEl && 'explore-character' === speakerEl.dataset?.genre ? speakerEl : false;
+    }
+
+    if (cutsceneCharacter && !document.getElementById(cutscene.id + '-t')) {
+        cutsceneCharacter.dataset.talkHold = '';
+        releaseNpc(cutsceneCharacter);
+    }
     const indicator = document.querySelector('.indicator-icon');
     const communicateDevice = cutscene.dataset?.communicate;
 
@@ -10797,6 +10898,13 @@ function afterCutscene(cutscene, areaCutscene, character) {
 
         // If cutscene has walking path. Move NPC after cutscene.
         if (cutsceneHasPath) {
+            if (cutsceneCharacter) {
+                cutsceneCharacter._walkingAway = true;
+                cutsceneCharacter.dataset.talkHold = '';
+                cutsceneCharacter.dataset.canmove = 'true';
+                releaseNpc(cutsceneCharacter);
+            }
+
             moveNPC(cutsceneCharacter, cutscene, false, false);
         }
     }
@@ -13252,7 +13360,7 @@ function holdNpc(npc) {
 
     const now = Date.now();
 
-    if (npc._afkLeft) {
+    if (npc._afkLeft || npc._walkingAway) {
         return false;
     }
 

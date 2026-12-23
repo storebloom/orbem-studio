@@ -340,6 +340,16 @@ class Meta_Box {
                                         'number',
                                         'Zoom for this area as a percentage (e.g. 160 = 160%). Enlarges the whole world, great for small pixel art, while keeping the player centered. Leave empty or 100 for no zoom.'
                                 ],
+                                'explore-minimap' => [
+                                        [
+                                                'select' => [
+                                                        (Explore::minimap(0) ? 'Default (shown)' : 'Default (hidden)') => '',
+                                                        'Show' => 'yes',
+                                                        'Hide' => 'no',
+                                                ]
+                                        ],
+                                        'A small map of this area in the corner of the screen: its walls, doorways and the things in it, the people and enemies moving about, and the player as an arrow. Players click it to make it bigger.'
+                                ],
                                 'explore-pvp' => [
                                         [
                                                 'radio' => [
@@ -382,14 +392,15 @@ class Meta_Box {
                                 'explore-day-night' => [
                                         [
                                                 'select' => [
-                                                        'Off'                => '',
-                                                        'Day and night cycle' => 'cycle',
                                                         'Always day'         => 'day',
+                                                        'Day and night cycle' => 'cycle',
                                                         'Always dusk'        => 'dusk',
                                                         'Always night'       => 'night',
+                                                        'Off'                => 'off',
                                                 ]
                                         ],
-                                        'How this area is lit. A cycle runs from day to night and back again on one clock for everybody; the others keep it at that time for good. Leave it off indoors.'
+                                        'How this area is lit. A cycle runs from day to night and back again on one clock for everybody; the others keep it at that time for good. Always day unless set. Turn it off indoors.',
+                                        'default' => 'day'
                                 ],
                                 'explore-day-night-cycle' => [
                                         'number',
@@ -419,7 +430,17 @@ class Meta_Box {
                                                         'Rarely'       => 'rarely',
                                                 ]
                                         ],
-                                        'How often that weather comes. Always never clears. The others come for a few hours of the day at a time, and some days not at all: Rarely at most once a day, Occasionally at most twice, Often at most three times. A day is one turn of the day-night cycle. Everybody in the area sees the same weather at the same time.'
+                                        'How often that weather comes. Always never clears. The others come for a few hours of the day at a time: Often two to four times every day, Occasionally at most twice a day and some days not at all, Rarely at most once a day and some days not at all. A day is one turn of the day-night cycle. Everybody in the area sees the same weather at the same time.'
+                                ],
+                                'explore-weather-settles' => [
+                                        [
+                                                'select' => [
+                                                        'Default (no)' => '',
+                                                        'Yes'          => 'yes',
+                                                        'No'           => 'no',
+                                                ]
+                                        ],
+                                        'Whether snow settles on the ground while it falls and rain leaves puddles, both fading once the weather has passed. Things that have a snowy or rainy picture can switch to it while the ground is covered.'
                                 ],
                         ],
 
@@ -651,6 +672,12 @@ class Meta_Box {
                                 'explore-mission-timer' => [
                                         'number',
                                         'Seconds the player has to complete this mission, counted from when it appears. A mission that follows another starts counting when that one is completed. Completing it in time stops the timer. Leave empty for no time limit.'
+                                ],
+                                'explore-mission-timer-start-cutscene' => [
+                                        [
+                                                'select' => $explore_cutscene_array
+                                        ],
+                                        'A cutscene that plays before the timer starts. The timer waits until it ends. The cutscene must be set to the same area as the mission; if it is not there, the timer starts straight away.'
                                 ],
                                 'explore-mission-timer-cutscene' => [
                                         [
