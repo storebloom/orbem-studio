@@ -1086,6 +1086,7 @@ class Explore
                 'area-scale'              => false !== $area_id ? self::getAreaScale($area_id) : 1,
                 'day-night'               => self::dayNight(false !== $area_id ? (int) $area_id : 0),
                 'weather'                 => self::weather(false !== $area_id ? (int) $area_id : 0),
+                'minimap'                 => self::minimap(false !== $area_id ? (int) $area_id : 0) ? 'yes' : 'no',
                 'dev-mode'                => $dev_mode,
             ],
         ] );
@@ -1599,9 +1600,15 @@ class Explore
         $kinds     = 0 < $area_id ? get_post_meta($area_id, 'explore-weather', true) : [];
         $frequency = 0 < $area_id ? (string) get_post_meta($area_id, 'explore-frequency', true) : '';
 
+        $settles   = 0 < $area_id ? (string) get_post_meta($area_id, 'explore-weather-settles', true) : '';
+
         $weather = (array) apply_filters('orbem_weather', [
             'kinds'     => is_array($kinds) ? $kinds : [],
             'frequency' => $frequency,
+            'settles'   => 'yes' === $settles,
+            'snowFloor' => '',
+            'piles'     => self::weatherPictures(['snow-pile-1', 'snow-pile-2', 'snow-pile-3']),
+            'puddles'   => self::weatherPictures(['puddle-1', 'puddle-2', 'puddle-3']),
         ], $area_id);
 
         $kinds = array_values(array_intersect(['drizzle', 'rain', 'snow', 'wind', 'lightning'], (array) ($weather['kinds'] ?? [])));
@@ -1613,7 +1620,47 @@ class Explore
             'frequency' => in_array($frequency, ['always', 'often', 'occasionally', 'rarely'], true) ? $frequency : 'always',
             'seed'      => $area_id,
             'now'       => (int) round(microtime(true) * 1000),
+            'settles'   => !empty($weather['settles']),
+            'snowFloor' => esc_url_raw((string) ($weather['snowFloor'] ?? '')),
+            'piles'     => array_values(array_filter(array_map('esc_url_raw', array_map('strval', (array) ($weather['piles'] ?? []))))),
+            'puddles'   => array_values(array_filter(array_map('esc_url_raw', array_map('strval', (array) ($weather['puddles'] ?? []))))),
         ];
+    }
+
+    /**
+     * The engine's own weather pictures, versioned by when each file last changed so a new picture is never stuck behind an old cached one.
+     *
+     * @param string[] $names
+     * @return string[]
+     */
+    private static function weatherPictures(array $names): array
+    {
+        $out = [];
+
+        foreach ($names as $name) {
+            $file = dirname(__DIR__) . '/assets/src/images/' . $name . '.png';
+
+            if (file_exists($file)) {
+                $out[] = add_query_arg('ver', (string) filemtime($file), plugin_dir_url(__DIR__) . 'assets/src/images/' . $name . '.png');
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Whether an area shows the minimap.
+     *
+     * An area that does not say follows what the whole game was set to, back when that was a game option.
+     *
+     * @param int $area_id
+     * @return bool
+     */
+    public static function minimap(int $area_id): bool
+    {
+        $choice = 0 < $area_id ? (string) get_post_meta($area_id, 'explore-minimap', true) : '';
+
+        return in_array($choice, ['yes', 'no'], true) ? 'yes' === $choice : 'Yes' === (string) get_option('explore_minimap', 'No');
     }
 
     /**
@@ -1625,6 +1672,7 @@ class Explore
     public static function dayNight(int $area_id): array
     {
         $mode    = 0 < $area_id ? (string) get_post_meta($area_id, 'explore-day-night', true) : '';
+        $mode    = '' === $mode ? 'day' : ('off' === $mode ? '' : $mode);
         $minutes = 0 < $area_id ? (float) get_post_meta($area_id, 'explore-day-night-cycle', true) : 0;
 
         $clock = (array) apply_filters('orbem_day_night', [

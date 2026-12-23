@@ -82,6 +82,14 @@ Override the rendered dimensions of the area image. Leave empty to use the defau
 
 **Use Case:** If your map image is a non-standard size, set these fields to match your actual image dimensions so the coordinate system is accurate.
 
+### Minimap
+
+**Field:** `explore-minimap`  
+**Type:** Select (Default, Show, Hide)  
+**Required:** No
+
+Whether this area shows the minimap in the corner of the screen. It comes and goes as the player walks from one area to another. Default follows the "Minimap" game option this field replaced, if the game had saved one; otherwise the minimap is hidden.
+
 ### Background Music
 
 **Field:** `explore-music`  

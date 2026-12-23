@@ -64,6 +64,13 @@ Value Type: point
 - Select a hazard-type item
 - That hazard item is removed from the map when this mission completes
 
+### Mission Timer
+
+- **Timer** (`explore-mission-timer`): Seconds the player has to complete the mission, counted from when it appears. Empty for no limit
+- **Cutscene before the timer** (`explore-mission-timer-start-cutscene`): Plays before the timer starts, and the timer waits until it ends. Set the cutscene to the same area as the mission; if it isn't there, the timer starts straight away. Set its trigger type to "None" if nothing else should start it
+- **Cutscene when time runs out** (`explore-mission-timer-cutscene`)
+- **Explainer when time runs out** (`explore-mission-timer-explainer`): Shows after the cutscene if both are set
+
 ## Mission Flow
 
 ```mermaid

@@ -284,8 +284,8 @@ class Plugin extends Plugin_Base {
                 'previousCutsceneArea' => get_user_meta($current_user_id, 'explore_previous_cutscene_area', true),
                 // Everything the client needs before it decides whether to start talking to anybody.
                 'multiplayer' => Multiplayer::settings(),
-                // Off unless the game turns it on (the "Minimap" game option).
-                'minimap' => 'Yes' === (string) get_option('explore_minimap', 'No') ? 'yes' : 'no',
+                // For an area that does not say (its "Minimap" field).
+                'minimap' => Explore::minimap(0) ? 'yes' : 'no',
                 'shadows' => Explore::shadows(),
                 'gainFeed' => 'Yes' === (string) get_option('explore_gain_feed', 'No') ? 'yes' : 'no',
                 'sounds' => Menu::getSoundUrls(),

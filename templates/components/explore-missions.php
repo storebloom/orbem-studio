@@ -70,6 +70,7 @@ $orbem_studio_mission_timers          = is_array($orbem_studio_mission_timers) ?
             $orbem_studio_hazard_remove = get_post_meta($orbem_studio_mission->ID, 'explore-hazard-remove', true);
             $orbem_studio_timer           = (int) get_post_meta($orbem_studio_mission->ID, 'explore-mission-timer', true);
             $orbem_studio_timer_cutscene  = (string) get_post_meta($orbem_studio_mission->ID, 'explore-mission-timer-cutscene', true);
+            $orbem_studio_timer_opening   = (string) get_post_meta($orbem_studio_mission->ID, 'explore-mission-timer-start-cutscene', true);
             $orbem_studio_timer_explainer = (string) get_post_meta($orbem_studio_mission->ID, 'explore-mission-timer-explainer', true);
             ?>
             <div
@@ -82,6 +83,9 @@ $orbem_studio_mission_timers          = is_array($orbem_studio_mission_timers) ?
 
                 <?php if (0 < $orbem_studio_timer) : ?>
                     data-timer="<?php echo esc_attr($orbem_studio_timer); ?>"
+                    <?php if ('' !== $orbem_studio_timer_opening && 'none' !== $orbem_studio_timer_opening) : ?>
+                        data-timer-start-cutscene="<?php echo esc_attr($orbem_studio_timer_opening); ?>"
+                    <?php endif; ?>
                     data-timer-cutscene="<?php echo esc_attr($orbem_studio_timer_cutscene); ?>"
                     data-timer-explainer="<?php echo esc_attr($orbem_studio_timer_explainer); ?>"
                     <?php if (isset($orbem_studio_mission_timers[$orbem_studio_mission->post_name])) : ?>
